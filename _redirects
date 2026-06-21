@@ -1,0 +1,7 @@
+# Netlify Redirects
+# 將 Netlify Functions 對映至 /api/* 路徑
+/api/*  /.netlify/functions/:splat  200
+
+# 503 維護模式：在 Netlify Dashboard → Site configuration → Redirects
+# 或手動開啟下列規則（取消 # 即啟用）：
+# /*  /maintenance.html  503

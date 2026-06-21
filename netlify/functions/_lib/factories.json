@@ -1,0 +1,41 @@
+[
+  {
+    "factory_id": "FAC-001",
+    "name": "台北廠",
+    "timezone": "Asia/Taipei",
+    "locale": "zh-TW",
+    "active": true,
+    "standards": {
+      "ncv":      { "min": 3500, "target": 4000, "unit": "kcal/kg" },
+      "moisture": { "max": 25,   "target": 20,   "unit": "%" },
+      "hydrogen": { "max": 8.0,                  "unit": "%" },
+      "mercury":  { "max": 0.15,                 "unit": "mg/kg" }
+    }
+  },
+  {
+    "factory_id": "FAC-002",
+    "name": "高雄廠",
+    "timezone": "Asia/Taipei",
+    "locale": "zh-TW",
+    "active": true,
+    "standards": {
+      "ncv":      { "min": 3800, "target": 4200, "unit": "kcal/kg" },
+      "moisture": { "max": 22,   "target": 18,   "unit": "%" },
+      "hydrogen": { "max": 7.0,                  "unit": "%" },
+      "mercury":  { "max": 0.12,                 "unit": "mg/kg" }
+    }
+  },
+  {
+    "factory_id": "FAC-003",
+    "name": "台中廠",
+    "timezone": "Asia/Taipei",
+    "locale": "zh-TW",
+    "active": true,
+    "standards": {
+      "ncv":      { "min": 3600, "target": 4100, "unit": "kcal/kg" },
+      "moisture": { "max": 23,   "target": 19,   "unit": "%" },
+      "hydrogen": { "max": 7.5,                  "unit": "%" },
+      "mercury":  { "max": 0.13,                 "unit": "mg/kg" }
+    }
+  }
+]

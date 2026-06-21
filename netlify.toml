@@ -1,0 +1,36 @@
+# =============================================================
+# SRF 智慧配比管理系統 — Netlify 設定
+# =============================================================
+
+[build]
+  # 靜態檔案發佈目錄（專案根目錄）
+  publish = "."
+  # Netlify Functions 目錄
+  functions = "netlify/functions"
+
+[dev]
+  # 本機開發伺服器 port（netlify dev 使用）
+  port = 8888
+  # 靜態檔案伺服器 port（由 netlify dev 代理）
+  targetPort = 3000
+  # 開發環境讀取的環境變數檔案
+  envFile = ".env.local"
+
+# ─── Functions 共用設定 ───
+[functions]
+  # Node.js 執行版本
+  node_bundler = "esbuild"
+
+# ─── 路由重導向：所有 /api/* 請求導向 Functions ───
+[[redirects]]
+  from   = "/api/*"
+  to     = "/.netlify/functions/:splat"
+  status = 200
+
+# ─── 安全 Headers（與 HTML CSP 互補）───
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options        = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy        = "strict-origin-when-cross-origin"

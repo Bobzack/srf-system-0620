@@ -1,0 +1,32 @@
+[
+  {
+    "name": "系統管理員",
+    "code": "ADMIN-001",
+    "role": "admin",
+    "license": "enterprise",
+    "active": true,
+    "factories": ["FAC-001", "FAC-002", "FAC-003"],
+    "defaultFactory": "FAC-001",
+    "passwordHash": "$2b$10$LKoobs.PRwsc8M2Lsocg7.G6mfSO78PMXw0jPDvrQ0Pn6w8k5mv82"
+  },
+  {
+    "name": "操作員A",
+    "code": "OPR-001",
+    "role": "operator",
+    "license": "pro",
+    "active": true,
+    "factories": ["FAC-001"],
+    "defaultFactory": "FAC-001",
+    "passwordHash": "$2b$10$EjV4YKy2cq9bzzccsCz29uoEr4dGYG/2UdWH8IJnoUwnsny2jTOLC"
+  },
+  {
+    "name": "檢視員A",
+    "code": "VIEW-001",
+    "role": "viewer",
+    "license": "basic",
+    "active": true,
+    "factories": ["FAC-001"],
+    "defaultFactory": "FAC-001",
+    "passwordHash": "$2b$10$t25BwG9.2X69xbF1hr3rru3Mm15teQCBIA39Q2rjbGQOw3M6HMxX."
+  }
+]

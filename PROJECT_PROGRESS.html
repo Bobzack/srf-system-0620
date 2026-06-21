@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SRF 系統升級進度管理</title>
+  <style>
+    :root {
+      --bg:        #F2F2F2;
+      --surface:   #FFFFFF;
+      --border:    #E0E0E0;
+      --text:      #1A1A1A;
+      --muted:     #6B6B6B;
+      --accent:    #1A1A1A;
+
+      --ph1: #2C3E50;
+      --ph3: #1A5276;
+      --ph4: #154360;
+
+      --done:   #27AE60;
+      --doing:  #D4AC0D;
+      --todo:   #BDC3C7;
+      --skip:   #7F8C8D;
+
+      --bar-done:  #27AE60;
+      --bar-doing: #F39C12;
+      --bar-todo:  #D5D8DC;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    /* ─── Header ─── */
+    .page-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 28px 40px 22px;
+    }
+    .page-header h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+    .page-header .subtitle { font-size: 13px; color: var(--muted); margin-top: 4px; }
+    .header-meta {
+      display: flex; gap: 24px; margin-top: 18px; flex-wrap: wrap;
+    }
+    .meta-item {
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .meta-label { font-size: 11px; font-weight: 700; text-transform: uppercase;
+                  letter-spacing: 0.06em; color: var(--muted); }
+    .meta-value { font-size: 20px; font-weight: 800; }
+
+    /* ─── Overall progress bar ─── */
+    .overall-bar-wrap {
+      margin: 20px 40px 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 16px 20px;
+    }
+    .overall-bar-label {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 8px;
+      letter-spacing: 0.04em; text-transform: uppercase;
+    }
+    .bar-track {
+      height: 8px; background: var(--bar-todo); border-radius: 4px; overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%; border-radius: 4px; transition: width 0.4s ease;
+    }
+
+    /* ─── Content ─── */
+    .content { padding: 28px 40px 60px; }
+
+    /* ─── Phase block ─── */
+    .phase-block { margin-bottom: 32px; }
+
+    .phase-header {
+      display: flex; align-items: center; gap: 12px;
+      cursor: pointer; user-select: none;
+      padding: 14px 20px;
+      border-radius: 6px 6px 0 0;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .phase-dot {
+      width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+    }
+    .phase-title { font-size: 15px; font-weight: 700; flex: 1; }
+    .phase-period { font-size: 12px; color: var(--muted); }
+    .phase-pct { font-size: 13px; font-weight: 700; }
+    .phase-chevron {
+      font-size: 11px; color: var(--muted); transition: transform 0.2s;
+      flex-shrink: 0;
+    }
+    .phase-block.collapsed .phase-chevron { transform: rotate(-90deg); }
+
+    .phase-bar {
+      height: 4px; border-radius: 0;
+      background: var(--bar-todo); overflow: hidden;
+    }
+    .phase-bar .bar-fill { border-radius: 0; }
+
+    .phase-body {
+      border: 1px solid var(--border); border-top: none;
+      border-radius: 0 0 6px 6px;
+      overflow: hidden;
+    }
+    .phase-block.collapsed .phase-body { display: none; }
+
+    /* ─── Sub-group ─── */
+    .sub-group { border-bottom: 1px solid var(--border); }
+    .sub-group:last-child { border-bottom: none; }
+
+    .sub-header {
+      padding: 10px 20px 10px 24px;
+      background: #FAFAFA;
+      font-size: 12px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--muted);
+      display: flex; align-items: center; gap: 8px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer; user-select: none;
+    }
+    .sub-header .sub-chevron { font-size: 10px; transition: transform 0.2s; }
+    .sub-group.sub-collapsed .sub-chevron { transform: rotate(-90deg); }
+    .sub-group.sub-collapsed .sub-tasks { display: none; }
+
+    /* ─── Gantt grid ─── */
+    .gantt-container {
+      overflow-x: auto;
+    }
+
+    .gantt-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      min-width: 900px;
+    }
+
+    .gantt-table thead th {
+      padding: 8px 12px;
+      text-align: left;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--muted);
+      background: #F7F7F7;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .gantt-table thead th.week-col {
+      text-align: center;
+      width: 38px;
+      padding: 8px 4px;
+    }
+
+    .gantt-table tbody tr { cursor: pointer; }
+
+    .gantt-table tbody tr:hover { background: #F7F7F7; }
+
+    .gantt-table tbody td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    .gantt-table tbody tr:last-child td { border-bottom: none; }
+
+    /* Task name cell */
+    td.task-cell {
+      min-width: 240px;
+      max-width: 320px;
+    }
+
+    .task-check-wrap { display: flex; align-items: center; gap: 8px; }
+
+    .task-check {
+      width: 16px; height: 16px; flex-shrink: 0;
+      cursor: pointer; accent-color: var(--done);
+    }
+
+    .task-name { font-size: 13px; color: var(--text); }
+    .task-name.done-text {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    /* Status badge */
+    td.status-cell { width: 72px; white-space: nowrap; }
+
+    .status-badge {
+      display: inline-flex; align-items: center;
+      padding: 2px 8px; border-radius: 3px;
+      font-size: 11px; font-weight: 600; letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+    .status-badge.done   { background: #EAFAF1; color: #1E8449; }
+    .status-badge.doing  { background: #FEF9E7; color: #B7950B; }
+    .status-badge.todo   { background: #F2F3F4; color: #717D7E; }
+    .status-badge.skip   { background: #F2F3F4; color: #B2BABB; }
+    .status-badge.blocked { background: #FDEDEC; color: #922B21; }
+
+    /* Note cell */
+    td.note-cell {
+      color: var(--muted); font-size: 12px; min-width: 160px;
+    }
+
+    /* Gantt bar cells */
+    td.week-col {
+      width: 38px; padding: 9px 4px; text-align: center;
+    }
+
+    .gantt-bar-cell {
+      position: relative; height: 28px;
+    }
+
+    .gantt-bar {
+      position: absolute;
+      top: 50%; transform: translateY(-50%);
+      height: 10px; border-radius: 2px;
+      left: 0; right: 0;
+    }
+
+    /* Week header highlight (current week) */
+    th.current-week { background: #FFFDE7; color: #B7950B; }
+
+    /* ─── Legend ─── */
+    .legend {
+      display: flex; gap: 20px; align-items: center;
+      padding: 14px 40px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      flex-wrap: wrap;
+    }
+    .legend-label { font-size: 11px; font-weight: 700; text-transform: uppercase;
+                    letter-spacing: 0.05em; color: var(--muted); margin-right: 6px; }
+    .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+    /* ─── Note box ─── */
+    .note-box {
+      margin: 0 40px 24px;
+      padding: 12px 16px;
+      border-left: 3px solid var(--border);
+      background: var(--surface);
+      font-size: 12px; color: var(--muted);
+      border-radius: 0 4px 4px 0;
+    }
+
+    /* ─── Footer ─── */
+    .page-footer {
+      text-align: center;
+      font-size: 11px; color: var(--muted);
+      padding: 24px 40px;
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+
+<!-- ===== HEADER ===== -->
+<div class="page-header">
+  <h1>SRF 智慧配比系統 — 企業升級開發進度</h1>
+  <div class="subtitle">Phase 1（安全基礎）· Phase 3（介面升級）· Phase 4（企業功能）｜Phase 2（ML 模型 API）由資料科學組負責，另行追蹤</div>
+  <div class="header-meta">
+    <div class="meta-item">
+      <span class="meta-label">專案開始</span>
+      <span class="meta-value" id="startDate">—</span>
+    </div>
+    <div class="meta-item">
+      <span class="meta-label">總任務數</span>
+      <span class="meta-value" id="totalTasks">—</span>
+    </div>
+    <div class="meta-item">
+      <span class="meta-label">已完成</span>
+      <span class="meta-value" id="doneTasks">—</span>
+    </div>
+    <div class="meta-item">
+      <span class="meta-label">整體進度</span>
+      <span class="meta-value" id="overallPct">—</span>
+    </div>
+    <div class="meta-item">
+      <span class="meta-label">最後更新</span>
+      <span class="meta-value" style="font-size:13px" id="lastUpdated">—</span>
+    </div>
+  </div>
+</div>
+
+<!-- ===== OVERALL BAR ===== -->
+<div class="overall-bar-wrap">
+  <div class="overall-bar-label">
+    <span>整體完成率</span>
+    <span id="overallPctBar">0%</span>
+  </div>
+  <div class="bar-track">
+    <div class="bar-fill" id="overallBarFill" style="width:0%; background:var(--bar-done)"></div>
+  </div>
+</div>
+
+<!-- ===== LEGEND ===== -->
+<div class="legend">
+  <span class="legend-label">圖例</span>
+  <span class="legend-item"><span class="legend-dot" style="background:var(--bar-done)"></span>已完成</span>
+  <span class="legend-item"><span class="legend-dot" style="background:var(--bar-doing)"></span>進行中</span>
+  <span class="legend-item"><span class="legend-dot" style="background:var(--bar-todo)"></span>待開始</span>
+  <span class="legend-item"><span class="legend-dot" style="background:#922B21"></span>受阻</span>
+</div>
+
+<!-- ===== NOTE ===== -->
+<div class="note-box" style="margin-top:20px">
+  <strong>使用說明：</strong>勾選任務即標記完成，進度自動計算並儲存於瀏覽器。按下 Phase 標題可展開/折疊。
+  Phase 2（ML 模型 API 串接）由開發組負責，不列入本追蹤表。週數從「實際開始日期」起算，可在 JS 設定區修改。
+</div>
+
+<!-- ===== CONTENT ===== -->
+<div class="content" id="phaseContainer"></div>
+
+<div class="page-footer">
+  SRF 智慧配比管理系統 · 企業升級計畫進度表 · 進度儲存於本機瀏覽器
+</div>
+
+<script>
+/* =============================================================
+   設定區（可自行修改）
+   ============================================================= */
+const CONFIG = {
+  projectStart: '2026-06-19',  // 專案實際開工日
+  totalWeeks:   24,             // 追蹤週數總計
+  currentWeek:  11,             // 目前進度（已完成至 t804，約第 11 週任務量）
+};
+
+/* =============================================================
+   任務資料（status: 'todo' | 'doing' | 'done' | 'blocked' | 'skip'）
+   week: [開始週, 結束週]（1-based）
+   ============================================================= */
+const PHASES = [
+  {
+    id: 'ph1',
+    title: 'Phase 1 — 安全基礎',
+    period: '第 1–4 週',
+    color: '#2C3E50',
+    groups: [
+      {
+        title: '1.1 後端 API 框架',
+        tasks: [
+          { id: 't101', name: '建立 Netlify Functions 目錄結構與 local dev 環境', status: 'done', week: [1, 1], note: '✓ 2026-06-19 完成' },
+          { id: 't102', name: '建立 POST /login 驗證 endpoint（帳號白名單比對）', status: 'done', week: [1, 2], note: '✓ 2026-06-19 完成，10/10 tests pass' },
+          { id: 't103', name: '建立 GET /me session 驗證 middleware', status: 'done', week: [2, 2], note: '✓ 2026-06-19 完成，7/7 tests pass' },
+          { id: 't104', name: '建立 POST /logout（黑名單或 token 過期）', status: 'done', week: [2, 2], note: '✓ 2026-06-19 完成，5/5 tests pass' },
+        ]
+      },
+      {
+        title: '1.2 使用者資料庫',
+        tasks: [
+          { id: 't201', name: '選型決策：Supabase（快）或 JSON 白名單（最簡）', status: 'done', week: [1, 1], note: '✓ 採用 JSON 白名單（t102 一併完成）' },
+          { id: 't202', name: '設計 user schema：name / code / role / active', status: 'done', week: [1, 1], note: '✓ users.json 含 name/code/role/active/passwordHash' },
+          { id: 't203', name: '建立初始帳號（至少含 1 admin）', status: 'done', week: [1, 1], note: '✓ 3 組帳號：ADMIN-001 / OPR-001 / VIEW-001' },
+        ]
+      },
+      {
+        title: '1.3 JWT 認證替換',
+        tasks: [
+          { id: 't301', name: '後端 JWT 簽發（login 成功後回傳 token）', status: 'done', week: [2, 2], note: '✓ 2026-06-19 完成（含於 t102）' },
+          { id: 't302', name: '改寫 auth.js：改打 /login API，token 存 sessionStorage', status: 'done', week: [2, 3], note: '✓ 2026-06-19 完成，JWT exp 本地驗證' },
+          { id: 't303', name: '改寫 login.js：移除假登入邏輯，改用 API 回傳 token', status: 'done', week: [2, 3], note: '✓ 2026-06-19 完成，端對端驗證通過' },
+          { id: 't304', name: '所有 API 呼叫加 Authorization header', status: 'doing', week: [3, 3], note: 'SRFAuth.getToken() 已就緒，待後續 AI API 串接時套用' },
+        ]
+      },
+      {
+        title: '1.4 角色權限控制（前端）',
+        tasks: [
+          { id: 't401', name: '登入後解析 JWT payload 取得 role', status: 'done', week: [3, 3], note: '✓ 2026-06-19 完成，getSession() 含 role' },
+          { id: 't402', name: 'Viewer 隱藏「執行 AI 優化」與「確認儲存」按鈕', status: 'done', week: [3, 3], note: '✓ 2026-06-19 完成，data-role-min + CSS body class' },
+          { id: 't403', name: 'Operator 無法進入 Admin 管理頁（路由守衛）', status: 'done', week: [4, 4], note: '✓ 2026-06-19 完成，requireRole() 實作完成' },
+          { id: 't404', name: 'Topbar 顯示角色標籤（Admin / Operator / Viewer）', status: 'done', week: [3, 3], note: '✓ 2026-06-19 完成，#navRoleBadge + role-badge CSS' },
+        ]
+      },
+      {
+        title: '1.5 伺服器端稽核 Log',
+        tasks: [
+          { id: 't501', name: '設計 audit_log 資料結構（user / action / ts / ip）', status: 'done', week: [3, 3], note: '✓ 2026-06-19 完成，_lib/audit.js，5 種 ACTION 常數' },
+          { id: 't502', name: '登入/登出事件寫入 audit log（Supabase 或 Google Sheet）', status: 'done', week: [4, 4], note: '✓ 2026-06-19 完成，console→Netlify Logs；附 Google Sheets stub' },
+          { id: 't503', name: '「確認儲存配方」操作寫入 audit log', status: 'done', week: [4, 4], note: '✓ 2026-06-19 完成，save-config.js + Authorization header' },
+          { id: 't504', name: '移除 login.js 的 localStorage CSV 下載（改為伺服器 log）', status: 'done', week: [4, 4], note: '✓ 已於 t302 改寫 login.js 時一併完成' },
+        ]
+      }
+    ]
+  },
+  {
+    id: 'ph3',
+    title: 'Phase 3 — 介面升級',
+    period: '第 5–16 週',
+    color: '#1A5276',
+    groups: [
+      {
+        title: '3.1 原料分群輸入面板（最高優先）',
+        tasks: [
+          { id: 't601', name: '設計 4 分群 Tab 切換 UI（一般廢棄物/塑膠/拆木/碎輪胎）', status: 'done', week: [5, 6], note: '✓ 2026-06-19 完成，pill tab + 面板顯示/隱藏' },
+          { id: 't602', name: '16 種原料輸入欄位 HTML 結構（含重量 t 輸入）', status: 'done', week: [5, 6], note: '✓ 2026-06-19 完成，JS 渲染 material-grid + mat-card' },
+          { id: 't603', name: '各分群原料上下限資料結構（JS 常數）', status: 'done', week: [5, 5], note: '✓ 2026-06-19 完成，MATERIAL_GROUPS 常數，請依報告更新數值' },
+          { id: 't604', name: '輸入即時驗證：超出限制顯示警告（紅框 + 提示文字）', status: 'done', week: [6, 7], note: '✓ 2026-06-19 完成，debounce 300ms + has-error CSS' },
+          { id: 't605', name: '分群 Tab 切換後保留各分群輸入值', status: 'done', week: [7, 7], note: '✓ 2026-06-19 完成，show/hide DOM + sessionStorage 持久化' },
+          { id: 't606', name: '整合至「執行 AI 優化」流程（取代 S1/S2/S3 輸入）', status: 'done', week: [7, 8], note: '✓ 2026-06-19 完成，_aggregateMaterials() 橋接至現有 3 源模型' },
+        ]
+      },
+      {
+        title: '3.2 反演結果視覺化',
+        tasks: [
+          { id: 't701', name: '設計混合物 × 原料熱圖（Heatmap）資料結構', status: 'done', week: [8, 8], note: '✓ 2026-06-19 完成，buildHeatmapData() pivot table，比例和=100%' },
+          { id: 't702', name: '用 Canvas API 或 Chart.js matrix 實作熱圖渲染', status: 'done', week: [9, 10], note: '✓ 2026-06-19 完成，Canvas API，灰階色階，旋轉欄標籤' },
+          { id: 't703', name: 'Top-1/3/5 原料出現頻率橫條圖（Chart.js）', status: 'done', week: [10, 11], note: '✓ 2026-06-19 完成，indexAxis:y，依分群上色，切換 Tab' },
+          { id: 't704', name: '熱圖 hover tooltip（顯示 材料名稱 + 比例 %）', status: 'done', week: [11, 11], note: '✓ 2026-06-19 完成，position:fixed 跟隨滑鼠，含分群標示' },
+        ]
+      },
+      {
+        title: '3.3 模型透明度展示',
+        tasks: [
+          { id: 't801', name: '建立 RF 特徵重要性靜態資料（等 Phase 2 更新為動態）', status: 'done', week: [9, 9], note: '✓ 2026-06-20 完成，RF_FEATURE_IMPORTANCE 16 筆，自動正規化' },
+          { id: 't802', name: '特徵重要性橫條圖（Chart.js HorizontalBar）', status: 'done', week: [9, 10], note: '✓ 2026-06-20 完成，indexAxis:y，依分群上色，datalabels' },
+          { id: 't803', name: '可折疊「NCV 預測公式」說明面板', status: 'done', week: [10, 10], note: '✓ 2026-06-20 完成，max-height 折疊動畫 + 16 係數表格 + mini-bar' },
+          { id: 't804', name: '模型版本標示（版本號 + 訓練資料時間範圍）', status: 'done', week: [11, 11], note: '✓ 2026-06-20 完成，model-badge 列：版本號/演算法/訓練期/更新日' },
+        ]
+      },
+      {
+        title: '3.4 批次場景比較',
+        tasks: [
+          { id: 't901', name: '批次比較 UI 框架（可新增最多 3 個場景）', status: 'done', week: [11, 12], note: 'auto-fit Grid 3 欄，section-compare，btnAddScenario' },
+          { id: 't902', name: '場景命名、複製、刪除邏輯', status: 'done', week: [12, 12], note: 'renameScenario / copyScenario / deleteScenario' },
+          { id: 't903', name: '並排結果顯示（品質指標 + 配方比例）', status: 'done', week: [12, 13], note: '卡片：投入摘要 + 品質列 + AI 配比 mini-bar' },
+          { id: 't904', name: '場景比較摘要：最佳 NCV / 最低水分 高亮', status: 'done', week: [13, 13], note: '_findBestValues + 匯總比較表（★），≥2 場景才顯示' },
+        ]
+      },
+      {
+        title: '3.5 報表匯出',
+        tasks: [
+          { id: 'ta01', name: '評估 PDF 方案（jsPDF + html2canvas 或 Puppeteer）', status: 'done', week: [13, 13], note: '選擇 jsPDF(2.5.1) + html2canvas(1.4.1)，前端純靜態，支援中文 CJK' },
+          { id: 'ta02', name: '實作「匯出 PDF 日報」按鈕（配方 + 品質預測 + AI 說明）', status: 'done', week: [13, 14], note: 'exportPdfReport()：html2canvas→分頁切割→jsPDF，優化完成後顯示' },
+          { id: 'ta03', name: '實作「匯出 Excel」（SheetJS）- 歷史紀錄表格', status: 'done', week: [14, 15], note: 'exportExcel()：Sheet1 當日配方, Sheet2 場景比較；exportHistoryExcel() 歷史表' },
+          { id: 'ta04', name: 'PDF 頁首：廠區名稱、日期、操作員、版本號', status: 'done', week: [14, 15], note: '#pdf-report 頁首含 PLANT_NAME, 日期, _getOperatorInfo(), MODEL_VERSION' },
+        ]
+      },
+      {
+        title: '3.6 導航升級',
+        tasks: [
+          { id: 'tb01', name: '設計左側固定側欄（Sidebar）HTML + CSS', status: 'done', week: [15, 15], note: '#sidebar fixed 220px，--sidebar-w/--topbar-h 變數，.sb-item active 樣式' },
+          { id: 'tb02', name: 'Hash-based 路由（#input / #result / #history / #report）', status: 'done', week: [15, 16], note: 'SIDEBAR_ROUTES + hashchange + IntersectionObserver scroll-spy，6 條路由' },
+          { id: 'tb03', name: '手機版側欄收合（Hamburger Menu）', status: 'done', week: [16, 16], note: 'body.sidebar-open toggle，#sidebarOverlay，Escape 關閉，aria-expanded' },
+          { id: 'tb04', name: '移除 Topbar anchor 連結，整合至側欄', status: 'done', week: [16, 16], note: 'topbar nav 僅保留 userEmail/navRoleBadge/btnLogout；btnOpenHistory 移至 sidebar' },
+        ]
+      }
+    ]
+  },
+  {
+    id: 'ph4',
+    title: 'Phase 4 — 企業功能',
+    period: '第 17–24 週',
+    color: '#154360',
+    groups: [
+      {
+        title: '4.1 多租戶（多廠區）支援',
+        tasks: [
+          { id: 'tc01', name: '廠區（tenant）資料模型設計', status: 'done', week: [17, 17], note: '_lib/factories.json (3廠), users.json 加 factories+defaultFactory, JWT 含廠區清單' },
+          { id: 'tc02', name: 'Topbar 廠區選擇器下拉 UI', status: 'done', week: [17, 18], note: 'Admin→可切換下拉; 非Admin→唯讀標籤; initFactorySelector()' },
+          { id: 'tc03', name: '資料隔離：API 帶 factory_id 參數', status: 'done', week: [18, 18], note: '_factoryHeaders() 注入 X-Factory-Id; save-config 已帶; ponytail: Phase2 API 需擴充' },
+          { id: 'tc04', name: '各廠區獨立品質標準設定（可覆寫 STANDARDS）', status: 'done', week: [18, 19], note: 'getActiveStandards()/evalQualityMetric()；ok/warn/fail 徽章依廠區標準動態顯示' },
+        ]
+      },
+      {
+        title: '4.2 告警與通知',
+        tasks: [
+          { id: 'td01', name: '持久化通知面板 UI（Topbar 鈴鐺 icon + 下拉清單）', status: 'done', week: [17, 18], note: 'pushNotification / renderNotificationPanel / sessionStorage 持久化；最多 50 條；CSS bell icon' },
+          { id: 'td02', name: '告警閾值設定介面（Admin 可調整各指標上下限）', status: 'done', week: [19, 19], note: '#thresholdModal + initThresholdModal()；自訂閾值 localStorage；Admin 才顯示「設定」按鈕' },
+          { id: 'td03', name: '指標超標自動觸發告警（寫入通知面板）', status: 'done', week: [19, 20], note: 'checkQualityAlerts() 在 runOptimize 後觸發；fail→alert；warn→warn；支援廠區自訂閾值' },
+          { id: 'td04', name: 'Email 告警整合（Resend 或 SendGrid）', status: 'done', week: [20, 21], note: '/api/alert-email.js；RESEND_API_KEY 環境變數；無 key 安全降級；接收人存 localStorage' },
+        ]
+      },
+      {
+        title: '4.3 即時資料串接',
+        tasks: [
+          { id: 'te01', name: '設計工廠資料 API 介面規格（進料重量來源）', status: 'done', week: [19, 19], note: 'GET /api/factory-data?factory_id&date；回傳 materials/shipment_daily/monthly/yield_history' },
+          { id: 'te02', name: '建立 mock data server（開發測試用）', status: 'done', week: [19, 20], note: 'factory-data.js Netlify Function；seededRand 確定性資料；16 種原料 ±20% 浮動' },
+          { id: 'te03', name: '前端定時輪詢（或 SSE）更新進料重量', status: 'done', week: [20, 21], note: '30s 輪詢；pollBar 狀態條；userEdited 旗標防覆蓋；廠區切換立即重拉' },
+          { id: 'te04', name: '出貨統計圖表串接真實 DB（取代 mock 數字）', status: 'done', week: [21, 22], note: '_updateShipmentStats()；日/月圖表 + yield 表格從 API 資料即時渲染；「即時」標籤' },
+        ]
+      },
+      {
+        title: '4.4 訂閱與 License 管理',
+        tasks: [
+          { id: 'tf01', name: 'License badge UI（Topbar 顯示方案名稱）', status: 'done', week: [21, 21], note: 'Basic / Pro / Enterprise，從 JWT license 欄位渲染' },
+          { id: 'tf02', name: '功能灰階鎖（依 license 等級限制功能）', status: 'done', week: [21, 22], note: 'FEATURE_GATES + 覆層 + 按鈕停用；basic=5鎖 / pro=2鎖 / enterprise=全開' },
+          { id: 'tf03', name: '用量儀表（API 呼叫次數 vs 月配額）', status: 'done', week: [22, 22], note: 'Sidebar 底部儀表；localStorage 月計；80%/100% 自動推通知' },
+        ]
+      },
+      {
+        title: '4.5 深色模式與多語言',
+        tasks: [
+          { id: 'tg01', name: '定義 CSS 深色模式變數（--dark- 前綴）', status: 'done', week: [22, 22], note: '[data-theme="dark"] 覆寫 16 灰階 + 語意 Token + 玻璃紙暗版 + 陰影' },
+          { id: 'tg02', name: '主題切換 toggle（跟隨系統 / 手動）', status: 'done', week: [22, 23], note: 'settings.js：三態 system/light/dark；prefers-color-scheme 監聽；Sidebar footer 雙鍵' },
+          { id: 'tg03', name: '英文語系 JSON 資料檔（i18n 基礎結構）', status: 'done', week: [23, 23], note: 'i18n/zh-TW.json + i18n/en.json，49 個翻譯 key，結構完全對齊' },
+          { id: 'tg04', name: '語系切換套用至所有靜態文字', status: 'done', week: [23, 24], note: '48 個 data-i18n 屬性；支援 textContent + attribute (placeholder) 替換；同步 XHR 載入' },
+        ]
+      },
+      {
+        title: '4.6 SLA 與系統健康',
+        tasks: [
+          { id: 'th01', name: 'SLA 狀態列 UI（Header 右側綠/黃/紅燈）', status: 'done', week: [23, 23], note: '四狀態：ok(綠)/degraded(黃)/down(紅)/maintenance(紫)；顯示延遲 ms；語系連動' },
+          { id: 'th02', name: '建立 /healthcheck endpoint 並定期 ping', status: 'done', week: [23, 24], note: 'GET /api/healthcheck；30 秒輪詢；8s 逾時；連 3 次失敗 → down；降級推通知' },
+          { id: 'th03', name: '系統維護模式頁（503 優雅降級）', status: 'done', week: [24, 24], note: 'maintenance.html 靜態頁 + 30s 倒數自動重試；index.html 全螢幕覆層；_redirects 503 規則；MAINTENANCE_MODE 環境變數控制' },
+        ]
+      }
+    ]
+  }
+];
+
+/* =============================================================
+   Storage 工具
+   ============================================================= */
+const STORE_KEY = 'srf_progress';
+
+function loadState() {
+  try {
+    return JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+  } catch (e) { return {}; }
+}
+
+function saveState(state) {
+  try {
+    state.__lastUpdated = new Date().toISOString();
+    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+  } catch (e) {}
+}
+
+/* =============================================================
+   計算進度
+   ============================================================= */
+function computeProgress(state) {
+  let total = 0, done = 0;
+  for (const ph of PHASES) {
+    for (const g of ph.groups) {
+      for (const t of g.tasks) {
+        total++;
+        if (state[t.id] === 'done') done++;
+      }
+    }
+  }
+  return { total, done, pct: total ? Math.round(done / total * 100) : 0 };
+}
+
+function phaseProgress(phase, state) {
+  let total = 0, done = 0;
+  for (const g of phase.groups) {
+    for (const t of g.tasks) {
+      total++;
+      if (state[t.id] === 'done') done++;
+    }
+  }
+  return { total, done, pct: total ? Math.round(done / total * 100) : 0 };
+}
+
+/* =============================================================
+   週寬度計算（Gantt 欄）
+   ============================================================= */
+const SHOW_WEEKS = 24;
+
+function weekColStyle(taskWeek, colWeek, color) {
+  const [ws, we] = taskWeek;
+  if (colWeek < ws || colWeek > we) return '';
+  const isStart = colWeek === ws;
+  const isEnd   = colWeek === we;
+  const radius = isStart && isEnd ? '2px' : isStart ? '2px 0 0 2px' : isEnd ? '0 2px 2px 0' : '0';
+  return `background:${color}; border-radius:${radius};`;
+}
+
+/* =============================================================
+   狀態 badge 文字
+   ============================================================= */
+const STATUS_LABEL = { done: '完成', doing: '進行中', todo: '待開始', blocked: '受阻', skip: '跳過' };
+
+/* =============================================================
+   渲染
+   ============================================================= */
+function render() {
+  const state = loadState();
+  const overall = computeProgress(state);
+
+  // 更新 header stats
+  const startDt = new Date(CONFIG.projectStart);
+  document.getElementById('startDate').textContent =
+    `${startDt.getFullYear()}/${startDt.getMonth()+1}/${startDt.getDate()}`;
+  document.getElementById('totalTasks').textContent = overall.total;
+  document.getElementById('doneTasks').textContent  = overall.done;
+  document.getElementById('overallPct').textContent  = overall.pct + '%';
+  document.getElementById('overallPctBar').textContent = overall.pct + '%';
+  document.getElementById('overallBarFill').style.width = overall.pct + '%';
+  const lu = state.__lastUpdated
+    ? new Date(state.__lastUpdated).toLocaleString('zh-TW', { month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit' })
+    : '尚未更新';
+  document.getElementById('lastUpdated').textContent = lu;
+
+  const container = document.getElementById('phaseContainer');
+  container.innerHTML = '';
+
+  for (const phase of PHASES) {
+    const pp = phaseProgress(phase, state);
+
+    // --- Phase block ---
+    const block = document.createElement('div');
+    block.className = 'phase-block';
+    block.id = `block_${phase.id}`;
+
+    // --- Phase header ---
+    const phHeader = document.createElement('div');
+    phHeader.className = 'phase-header';
+    phHeader.innerHTML = `
+      <span class="phase-dot" style="background:${phase.color}"></span>
+      <span class="phase-title">${phase.title}</span>
+      <span class="phase-period">${phase.period}</span>
+      <span class="phase-pct" style="color:${phase.color}">${pp.done}/${pp.total} (${pp.pct}%)</span>
+      <span class="phase-chevron">▾</span>
+    `;
+    phHeader.addEventListener('click', () => {
+      block.classList.toggle('collapsed');
+    });
+    block.appendChild(phHeader);
+
+    // --- Phase progress bar ---
+    const phBar = document.createElement('div');
+    phBar.className = 'phase-bar';
+    phBar.innerHTML = `<div class="bar-fill" style="width:${pp.pct}%; background:${phase.color}; opacity:0.7;"></div>`;
+    block.appendChild(phBar);
+
+    // --- Phase body ---
+    const phBody = document.createElement('div');
+    phBody.className = 'phase-body';
+
+    for (const group of phase.groups) {
+      const sg = document.createElement('div');
+      sg.className = 'sub-group';
+
+      // sub header
+      const sh = document.createElement('div');
+      sh.className = 'sub-header';
+      sh.innerHTML = `<span class="sub-chevron">▾</span> ${group.title}`;
+      sh.addEventListener('click', () => sg.classList.toggle('sub-collapsed'));
+      sg.appendChild(sh);
+
+      // tasks table
+      const taskWrap = document.createElement('div');
+      taskWrap.className = 'sub-tasks gantt-container';
+
+      const table = document.createElement('table');
+      table.className = 'gantt-table';
+
+      // thead
+      const thead = document.createElement('thead');
+      let thHtml = `<tr>
+        <th class="task-cell">任務</th>
+        <th class="status-cell">狀態</th>
+        <th class="note-cell">備註</th>`;
+      for (let w = 1; w <= SHOW_WEEKS; w++) {
+        const isCur = w === CONFIG.currentWeek;
+        thHtml += `<th class="week-col${isCur ? ' current-week' : ''}">W${w}</th>`;
+      }
+      thHtml += '</tr>';
+      thead.innerHTML = thHtml;
+      table.appendChild(thead);
+
+      // tbody
+      const tbody = document.createElement('tbody');
+      for (const task of group.tasks) {
+        const sts = state[task.id] || task.status;
+        const isDone = sts === 'done';
+        const tr = document.createElement('tr');
+
+        // task cell
+        const td1 = document.createElement('td');
+        td1.className = 'task-cell';
+        td1.innerHTML = `
+          <div class="task-check-wrap">
+            <input type="checkbox" class="task-check" id="chk_${task.id}"
+              data-id="${task.id}" ${isDone ? 'checked' : ''} />
+            <label for="chk_${task.id}" class="task-name${isDone ? ' done-text' : ''}">
+              ${task.name}
+            </label>
+          </div>`;
+        tr.appendChild(td1);
+
+        // status cell
+        const td2 = document.createElement('td');
+        td2.className = 'status-cell';
+        const badgeCls = isDone ? 'done' : sts;
+        td2.innerHTML = `<span class="status-badge ${badgeCls}">${STATUS_LABEL[sts] || sts}</span>`;
+        tr.appendChild(td2);
+
+        // note cell
+        const td3 = document.createElement('td');
+        td3.className = 'note-cell';
+        td3.textContent = task.note || '';
+        tr.appendChild(td3);
+
+        // week cells
+        for (let w = 1; w <= SHOW_WEEKS; w++) {
+          const td = document.createElement('td');
+          td.className = 'week-col';
+          const s = weekColStyle(task.week, w, isDone ? '#27AE60' : (sts === 'doing' ? '#F39C12' : phase.color));
+          if (s) {
+            const bar = document.createElement('div');
+            bar.className = 'gantt-bar-cell';
+            const fill = document.createElement('div');
+            fill.className = 'gantt-bar';
+            fill.style.cssText = s;
+            if (!isDone) fill.style.opacity = '0.5';
+            bar.appendChild(fill);
+            td.appendChild(bar);
+          }
+          tr.appendChild(td);
+        }
+
+        tbody.appendChild(tr);
+      }
+      table.appendChild(tbody);
+      taskWrap.appendChild(table);
+      sg.appendChild(taskWrap);
+      phBody.appendChild(sg);
+    }
+
+    block.appendChild(phBody);
+    container.appendChild(block);
+  }
+
+  // checkbox events
+  document.querySelectorAll('.task-check').forEach(chk => {
+    chk.addEventListener('change', e => {
+      const id = e.target.dataset.id;
+      const st = loadState();
+      st[id] = e.target.checked ? 'done' : 'todo';
+      saveState(st);
+      render();
+    });
+  });
+}
+
+/* =============================================================
+   Init
+   ============================================================= */
+document.addEventListener('DOMContentLoaded', render);
+</script>
+</body>
+</html>

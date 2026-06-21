@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>系統維護中 — SRF 智慧配比管理系統</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:   #0d0d0d;
+      --card: #111111;
+      --brd:  #222222;
+      --txt:  #e0e0e0;
+      --mute: #666666;
+      --acc:  #8b5cf6;
+    }
+    html { color-scheme: dark; }
+    body {
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--txt);
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── 卡片 ── */
+    .card {
+      width: 100%;
+      max-width: 460px;
+      background: var(--card);
+      border: 1px solid var(--brd);
+      border-radius: 8px;
+      padding: 48px 40px 40px;
+      text-align: center;
+    }
+    .icon  { font-size: 52px; margin-bottom: 20px; }
+    h1     { font-size: 24px; font-weight: 800; margin-bottom: 10px; }
+    .body  { font-size: 14px; color: var(--mute); line-height: 1.8; margin-bottom: 20px; }
+
+    /* ── 預計恢復 ── */
+    .recovery {
+      display: inline-block;
+      font-size: 12px;
+      color: var(--acc);
+      background: rgba(139, 92, 246, 0.12);
+      border: 1px solid rgba(139, 92, 246, 0.3);
+      border-radius: 4px;
+      padding: 5px 12px;
+      margin-bottom: 28px;
+    }
+
+    /* ── 進度條動畫 ── */
+    .progress-wrap {
+      width: 100%;
+      height: 3px;
+      background: var(--brd);
+      border-radius: 2px;
+      overflow: hidden;
+      margin-bottom: 28px;
+    }
+    .progress-bar {
+      height: 100%;
+      background: var(--acc);
+      border-radius: 2px;
+      animation: slide 2.5s ease-in-out infinite;
+    }
+    @keyframes slide {
+      0%   { transform: translateX(-100%); }
+      50%  { transform: translateX(0%);    }
+      100% { transform: translateX(100%);  }
+    }
+
+    /* ── 狀態碼 / footer ── */
+    .status-code {
+      font-size: 11px;
+      color: var(--mute);
+      margin-bottom: 4px;
+    }
+    .footer {
+      font-size: 11px;
+      color: var(--mute);
+    }
+    .footer a {
+      color: var(--acc);
+      text-decoration: none;
+    }
+    .footer a:hover { text-decoration: underline; }
+
+    /* ── 自動重試 ── */
+    .retry-hint {
+      font-size: 11px;
+      color: var(--mute);
+      margin-top: 20px;
+    }
+    .retry-hint .sec { color: var(--acc); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon">🔧</div>
+    <h1>系統維護中</h1>
+    <p class="body">
+      系統目前正在進行例行維護，所有功能暫時無法使用。<br>
+      感謝您的耐心等候，維護完成後將自動恢復。
+    </p>
+
+    <!-- 預計恢復時間（由 JS 動態填入或由伺服器注入）-->
+    <div class="recovery" id="recoveryTime">預計恢復：系統維護中…</div>
+
+    <div class="progress-wrap"><div class="progress-bar"></div></div>
+
+    <div class="status-code">HTTP 503 — Service Unavailable</div>
+    <div class="footer">SRF 智慧配比管理系統 &nbsp;·&nbsp; <a href="mailto:admin@srf.internal">聯絡管理員</a></div>
+
+    <div class="retry-hint">將在 <span class="sec" id="countdown">30</span> 秒後自動重試連線</div>
+  </div>
+
+  <script>
+    /* ── 倒數計時 + 自動重試 ── */
+    const HC_URL   = '/api/healthcheck';
+    const INTERVAL = 30;
+    let   remaining = INTERVAL;
+
+    const countEl = document.getElementById('countdown');
+
+    function tick() {
+      if (remaining > 0) {
+        remaining--;
+        countEl.textContent = remaining;
+      } else {
+        remaining = INTERVAL;
+        checkHealth();
+      }
+    }
+
+    async function checkHealth() {
+      try {
+        const res  = await fetch(HC_URL, { cache: 'no-store' });
+        const data = await res.json();
+        if (data.status === 'ok' || data.status === 'degraded') {
+          // 系統恢復，導回首頁
+          window.location.href = '/';
+        } else if (data.estimated_recovery) {
+          document.getElementById('recoveryTime').textContent = '預計恢復：' + data.estimated_recovery;
+        }
+      } catch (_) {
+        /* 保持倒數，不跳轉 */
+      }
+    }
+
+    setInterval(tick, 1000);
+    checkHealth();  // 立即檢測一次
+  </script>
+</body>
+</html>

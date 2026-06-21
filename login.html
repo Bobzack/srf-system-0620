@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self';
+                 script-src 'self' 'unsafe-inline';
+                 style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+                 font-src https://fonts.gstatic.com;
+                 img-src 'self' data: blob:;
+                 connect-src 'self' https://*.netlify.app/.netlify/functions/;" />
+  <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+  <title>登入 — SRF 智慧配比管理系統</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="javascript/login.js" defer></script>
+</head>
+<body class="theme-v0510">
+
+<div class="login-page">
+
+  <!-- 品牌標識 -->
+  <div class="login-brand">
+    <img src="image/logo.jpg" alt="Logo" onerror="this.style.display='none'" class="login-logo" />
+    <div class="login-brand-text">
+      <div class="login-brand-name">SRF 智慧配比管理系統</div>
+      <div class="login-brand-sub">固體廢棄物燃料配料優化系統</div>
+    </div>
+  </div>
+
+  <!-- 登入卡片 -->
+  <div class="login-card">
+
+    <div class="login-card-header">
+      <div class="login-card-title">系統登入</div>
+      <div class="login-card-subtitle">請輸入您的使用者編碼與密碼以繼續操作</div>
+    </div>
+
+    <form id="loginForm" novalidate autocomplete="off">
+
+      <div class="login-field">
+        <label class="login-label" for="loginCode">使用者編碼</label>
+        <input type="text" class="login-input" id="loginCode"
+               placeholder="請輸入員工編號（如 EMP-001）"
+               autocomplete="username" spellcheck="false" />
+      </div>
+
+      <div class="login-field">
+        <label class="login-label" for="loginPassword">密碼</label>
+        <input type="password" class="login-input" id="loginPassword"
+               placeholder="請輸入密碼"
+               autocomplete="current-password" />
+      </div>
+
+      <!-- 錯誤提示 -->
+      <div class="login-error hidden" id="loginError" role="alert"></div>
+
+      <!-- 送出按鈕 -->
+      <button type="submit" class="btn-primary login-submit" id="btnLogin">
+        <span id="btnLoginIcon" class="btn-icon">→</span>
+        <span id="btnLoginText">進入系統</span>
+        <span class="spinner hidden" id="loginSpinner"></span>
+      </button>
+
+    </form>
+
+    <div class="login-note">
+      登入即表示您同意本系統記錄操作稽核紀錄。忘記密碼請聯絡系統管理員。
+    </div>
+
+  </div>
+
+  <div class="login-footer">
+    版本 v1.0 &nbsp;·&nbsp; SRF 配比決策儀表板 &nbsp;·&nbsp; <span id="loginYear"></span>
+  </div>
+
+</div>
+
+<script>
+  document.getElementById('loginYear').textContent = new Date().getFullYear();
+</script>
+
+</body>
+</html>

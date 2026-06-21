@@ -1,0 +1,23 @@
+# 相依套件
+node_modules/
+
+# 環境變數（含 JWT_SECRET，絕對不能上 Git）
+.env
+.env.local
+.env.*.local
+
+# 機密資訊紀錄（帳號密碼、Token 等）
+CREDENTIALS.txt
+使用者帳密.txt
+# 帳號管理說明不含機密，可視需求從 gitignore 移除
+# USER_MANAGEMENT.txt
+
+# Netlify 本機快取
+.netlify/
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/settings.json
+.idea/
